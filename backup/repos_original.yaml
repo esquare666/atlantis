@@ -1,0 +1,65 @@
+repos:
+  - id: /.*/
+    branch: /(main|master)/
+    workflow: terragrunt
+    allowed_workflows: [terragrunt]
+    allowed_overrides:
+      [apply_requirements, workflow, delete_source_branch_on_merge]
+    allow_custom_workflows: true
+    delete_source_branch_on_merge: true
+    pre_workflow_hooks:
+      - run: |
+          set -e
+          set -o pipefail
+
+          generate_atlantis_yaml () {
+            MOCK_REMOTE_API=1 terragrunt-atlantis-config generate --output atlantis.yaml --cascade-dependencies --execution-order-groups --autoplan --parallel --create-workspace
+          }
+          # Generate atlantis.yaml per commit
+          current_commit=$(git rev-parse --short=7 HEAD)
+          commit_filename="commit.txt"
+          if [[ ! -f $commit_filename ]]; then
+            generate_atlantis_yaml
+            echo "$current_commit" > $commit_filename
+          else
+            if [[ "$(cat $commit_filename)" != "$current_commit" ]]; then
+              generate_atlantis_yaml
+              echo "$current_commit" > $commit_filename
+            else
+              echo "atlantis.yaml generated for $current_commit already"
+            fi
+          fi
+        shell: bash
+
+workflows:
+  terragrunt:
+    plan:
+      steps:
+        - env:
+            name: HELM_DEBUG
+            value: 1
+        - run:
+            command: |
+              echo "Removing TG cache from /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
+              # find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf' -not -path "*/_envcommon/*" | xargs rm -f
+            output: show
+        - env:
+            name: TERRAGRUNT_TFPATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        - run: TERRAGRUNT_STRICT_CONTROL=skip-dependencies-inputs terragrunt plan -out=$PLANFILE
+    apply:
+      steps:
+        - env:
+            name: TERRAGRUNT_TFPATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        - run:
+            command: |
+              echo "Removing TG cache from /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
+            output: show
+        - run: TERRAGRUNT_STRICT_CONTROL=skip-dependencies-inputs terragrunt apply -auto-approve

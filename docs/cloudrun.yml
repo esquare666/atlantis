@@ -1,0 +1,89 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: atlantis
+  namespace: "834266050147"
+  selfLink: /apis/serving.knative.dev/v1/namespaces/834266050147/services/atlantis
+  uid: 482e8762-8b70-4bbe-bc5b-e54fa50d5818
+  resourceVersion: AAZIKCHnKjI
+  generation: 6
+  creationTimestamp: "2026-01-12T02:18:24.622043Z"
+  labels:
+    run.googleapis.com/satisfiesPzs: "true"
+    cloud.googleapis.com/location: australia-southeast1
+  annotations:
+    serving.knative.dev/creator: elayaraja.kv@gmail.com
+    serving.knative.dev/lastModifier: elayaraja.kv@gmail.com
+    run.googleapis.com/client-name: cloud-console
+    run.googleapis.com/operation-id: 119a4e3f-6171-4905-968d-78ff5f560737
+    run.googleapis.com/ingress: all
+    run.googleapis.com/ingress-status: all
+    run.googleapis.com/invoker-iam-disabled: "true"
+    run.googleapis.com/scalingMode: manual
+    run.googleapis.com/manualInstanceCount: "1"
+    run.googleapis.com/urls: '["https://atlantis-834266050147.australia-southeast1.run.app","https://atlantis-dptnuuobwa-ts.a.run.app"]'
+spec:
+  template:
+    metadata:
+      labels:
+        client.knative.dev/nonce: 2472d3ee-561d-4915-93a2-a50724aa1723
+        run.googleapis.com/startupProbeType: Default
+      annotations:
+        run.googleapis.com/client-name: cloud-console
+        autoscaling.knative.dev/maxScale: "20"
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 300
+      serviceAccountName: 834266050147-compute@developer.gserviceaccount.com
+      containers:
+        - name: atlantis
+          image: docker.io/nz3es/atlantis:v0.37.1
+          ports:
+            - name: http1
+              containerPort: 4141
+          env:
+            - name: ATLANTIS_ATLANTIS_URL
+              value: https://atlantis-834266050147.australia-southeast1.run.app
+            - name: ATLANTIS_ENABLE_POLICY_CHECKS
+              value: "false"
+            - name: ATLANTIS_GH_APP_ID
+              value: "2639525"
+            - name: ATLANTIS_GH_USER
+              value: esquare666
+            - name: ATLANTIS_LOG_LEVEL
+              value: info
+            - name: ATLANTIS_REPO_ALLOWLIST
+              value: "*"
+            - name: GCP_PROJECT
+              value: iac-01
+            - name: GCP_REGION
+              value: australia-southeast2
+            - name: ATLANTIS_GH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: "1"
+                  name: ATLANTIS_GH_TOKEN
+            - name: ATLANTIS_GH_APP_KEY_FILE
+              valueFrom:
+                secretKeyRef:
+                  key: "2"
+                  name: ATLANTIS_GH_APP_KEY_FILE
+            - name: ATLANTIS_GH_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: "2"
+                  name: ATLANTIS_GH_WEBHOOK_SECRET
+          resources:
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          startupProbe:
+            timeoutSeconds: 240
+            periodSeconds: 240
+            failureThreshold: 1
+            tcpSocket:
+              port: 4141
+  traffic:
+    - percent: 100
+      latestRevision: true

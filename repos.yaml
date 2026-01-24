@@ -1,0 +1,195 @@
+repos:
+  # infra-as-code with policy checking
+  - id: github.com/NZ3ES-Limited/infra-as-code
+    branch: /(main|master)/
+    workflow: terragrunt-policy
+    policy_check: true
+    custom_policy_check: true
+    # policies_passed automatically added by Atlantis when policy_check: true
+    apply_requirements: [mergeable, approved]
+    allowed_overrides:
+      [
+        apply_requirements,
+        workflow,
+        delete_source_branch_on_merge,
+        custom_policy_check,
+      ]
+    allow_custom_workflows: true
+    delete_source_branch_on_merge: true
+    pre_workflow_hooks:
+      - run: |
+          set -e
+          set -o pipefail
+
+          echo "Generating atlantis.yaml with Terragrunt Atlantis Config... for ${BASE_REPO_OWNER}/${BASE_REPO_NAME}"
+          generate_atlantis_yaml () {
+            MOCK_REMOTE_API=1 terragrunt-atlantis-config generate --output atlantis.yaml --cascade-dependencies --execution-order-groups --autoplan --parallel --create-workspace
+          }
+          # Generate atlantis.yaml per commit
+          current_commit=$(git rev-parse --short=7 HEAD)
+          commit_filename="commit.txt"
+          if [[ ! -f $commit_filename ]]; then
+            generate_atlantis_yaml
+            echo "$current_commit" > $commit_filename
+          else
+            if [[ "$(cat $commit_filename)" != "$current_commit" ]]; then
+              generate_atlantis_yaml
+              echo "$current_commit" > $commit_filename
+            else
+              echo "atlantis.yaml generated for $current_commit already"
+            fi
+          fi
+        shell: bash
+
+  # clover-github-as-code repo without policy checking
+  - id: github.com/NZ3ES-Limited/github-as-code
+    branch: /(main|master)/
+    workflow: terragrunt-no-policy
+    allowed_workflows: [terragrunt-no-policy]
+    policy_check: false
+    allowed_overrides:
+      [apply_requirements, workflow, delete_source_branch_on_merge]
+    allow_custom_workflows: true
+    delete_source_branch_on_merge: true
+    pre_workflow_hooks:
+      - run: |
+          set -e
+          set -o pipefail
+
+          echo "Generating atlantis.yaml with Terragrunt Atlantis Config... for ${BASE_REPO_OWNER}/${BASE_REPO_NAME}"
+          generate_atlantis_yaml () {
+            MOCK_REMOTE_API=1 terragrunt-atlantis-config generate --output atlantis.yaml --cascade-dependencies --execution-order-groups --autoplan --parallel --create-workspace
+          }
+          # Generate atlantis.yaml per commit
+          current_commit=$(git rev-parse --short=7 HEAD)
+          commit_filename="commit.txt"
+          if [[ ! -f $commit_filename ]]; then
+            generate_atlantis_yaml
+            echo "$current_commit" > $commit_filename
+          else
+            if [[ "$(cat $commit_filename)" != "$current_commit" ]]; then
+              generate_atlantis_yaml
+              echo "$current_commit" > $commit_filename
+            else
+              echo "atlantis.yaml generated for $current_commit already"
+            fi
+          fi
+        shell: bash
+
+workflows:
+  terragrunt-policy:
+    plan:
+      steps:
+        - env:
+            name: HELM_DEBUG
+            value: 1
+        - run:
+            command: |
+              # set -x # Activate debug from this point
+              echo "Removing TG cache from /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
+              # echo "list tf files..."
+              # find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf'
+              # echo "list tf files... excludes modules"
+              # find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf' -not -path "*/modules/*"
+              # echo "deleting tf files excluding modules folder"
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf' -not -path "*/modules/*" | xargs rm -f
+              # set +x # Deactivate debug
+              # echo "Finishing script"
+            output: show
+        - env:
+            name: TG_TF_PATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        - run: TG_STRICT_CONTROL=skip-dependencies-inputs terragrunt plan -out=$PLANFILE
+
+    policy_check:
+      steps:
+        - env:
+            name: TG_TF_PATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        # Combined step: Pre-check, JSON creation, and policy check
+        # --no-fail is critical: it lets the workflow finish so Atlantis can
+        # display the "Policy Failed" status and wait for an override command.
+        - run: |
+            set -o pipefail
+
+            echo "=== Checking if policy check is needed ==="
+            PLAN_OUTPUT=$(terragrunt show "$PLANFILE")
+
+            # Skip if no changes
+            if echo "$PLAN_OUTPUT" | grep -qi "No changes"; then
+              echo "✅ No changes in plan, skipping policy check"
+              exit 0
+            fi
+
+            # Skip if no DNS/certificate resources
+            if ! echo "$PLAN_OUTPUT" | grep -qE "(google_dns_managed_zone|google_dns_record_set|google_compute_managed_ssl_certificate|google_compute_ssl_certificate)"; then
+              echo "✅ No DNS/certificate resources in plan, skipping policy check"
+              exit 0
+            fi
+
+            echo "🔍 DNS/certificate changes detected, creating JSON and running policy check..."
+
+            # Create JSON from plan
+            terragrunt show -json "$PLANFILE" > "$SHOWFILE"
+
+            # Run policy check script
+            /home/atlantis/policy/data-plane-com-dns-cert/check-policy.sh
+
+    apply:
+      steps:
+        - env:
+            name: TG_TF_PATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        - run:
+            command: |
+              echo "Removing TG cache from /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
+            output: show
+        - run: TG_STRICT_CONTROL=skip-dependencies-inputs terragrunt apply -auto-approve
+
+  # Terragrunt workflow WITHOUT policy checking (for clover-github-as-code and other repos)
+  terragrunt-no-policy:
+    plan:
+      steps:
+        - env:
+            name: HELM_DEBUG
+            value: 1
+        - run:
+            command: |
+              echo "Removing TG cache from /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf' -not -path "*/_envcommon/*" | xargs rm -f
+            output: show
+        - env:
+            name: TG_TF_PATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        - run: TG_STRICT_CONTROL=skip-dependencies-inputs terragrunt plan -out=$PLANFILE
+    apply:
+      steps:
+        - env:
+            name: TG_TF_PATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        - run:
+            command: |
+              echo "Removing TG cache from /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
+              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
+            output: show
+        - run: TG_STRICT_CONTROL=skip-dependencies-inputs terragrunt apply -auto-approve
+
+policies:
+  owners:
+    users:
+      - elayarajakv
+  policy_sets:
+    - name: data-plane-com-domain-restriction
+      path: /home/atlantis/policy/data-plane-com-dns-cert/
+      source: local

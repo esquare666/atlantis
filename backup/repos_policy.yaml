@@ -1,0 +1,148 @@
+repos:
+  # infra-as-code with policy checking (MUST COME FIRST - specific match)
+  - id: github.com/esquare666/iac
+    branch: /(main|master)/
+    workflow: terragrunt
+    allowed_workflows: [terragrunt]
+    allowed_overrides:
+      [apply_requirements, workflow, delete_source_branch_on_merge]
+    allow_custom_workflows: true
+    delete_source_branch_on_merge: true
+    # Require approval and mergeable before apply
+    # Policy checks are integrated directly in the plan workflow (see Conftest execution below)
+    apply_requirements: [approved, mergeable]
+    pre_workflow_hooks:
+      - run: |
+          set -e
+          set -o pipefail
+
+          echo "Generating atlantis.yaml with Terragrunt Atlantis Config... for ID: github.com/esquare666/iac"
+          generate_atlantis_yaml () {
+            MOCK_REMOTE_API=1 terragrunt-atlantis-config generate --output atlantis.yaml --cascade-dependencies --execution-order-groups --autoplan --parallel --create-workspace --no-workspace
+          }
+          # Generate atlantis.yaml per commit
+          current_commit=$(git rev-parse --short=7 HEAD)
+          commit_filename="commit.txt"
+          if [[ ! -f $commit_filename ]]; then
+            generate_atlantis_yaml
+            echo "$current_commit" > $commit_filename
+          else
+            if [[ "$(cat $commit_filename)" != "$current_commit" ]]; then
+              generate_atlantis_yaml
+              echo "$current_commit" > $commit_filename
+            else
+              echo "atlantis.yaml generated for $current_commit already"
+            fi
+          fi
+        shell: bash
+
+  # AWS infrastructure repo without policy checking
+  - id: github.com/esquare666/iac-aws
+    branch: /(main|master)/
+    workflow: terragrunt-no-policy
+    allowed_workflows: [terragrunt, terragrunt-no-policy]
+    allowed_overrides:
+      [apply_requirements, workflow, delete_source_branch_on_merge]
+    allow_custom_workflows: true
+    delete_source_branch_on_merge: true
+    apply_requirements: [approved, mergeable]
+    pre_workflow_hooks:
+      - run: |
+          set -e
+          set -o pipefail
+
+          echo "Generating atlantis.yaml with Terragrunt Atlantis Config... for AWS repo"
+          generate_atlantis_yaml () {
+            MOCK_REMOTE_API=1 terragrunt-atlantis-config generate --output atlantis.yaml --cascade-dependencies --execution-order-groups --autoplan --parallel --create-workspace
+          }
+          # Generate atlantis.yaml per commit
+          current_commit=$(git rev-parse --short=7 HEAD)
+          commit_filename="commit.txt"
+          if [[ ! -f $commit_filename ]]; then
+            generate_atlantis_yaml
+            echo "$current_commit" > $commit_filename
+          else
+            if [[ "$(cat $commit_filename)" != "$current_commit" ]]; then
+              generate_atlantis_yaml
+              echo "$current_commit" > $commit_filename
+            else
+              echo "atlantis.yaml generated for $current_commit already"
+            fi
+          fi
+        shell: bash
+
+workflows:
+  terragrunt:
+    plan:
+      steps:
+        - env:
+            name: HELM_DEBUG
+            value: 1
+        - env:
+            name: TG_TF_PATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        - run: terragrunt plan -out=$PLANFILE
+        # Generate SHOWFILE (JSON plan) for Conftest policy checking
+        # Navigate to terragrunt cache directory to access Terraform providers
+        - run: |
+            CURRENT_DIR=$(pwd)
+            TG_CACHE_DIR=$(find . -type d -name '.terragrunt-cache' | head -n 1)
+            if [ -n "$TG_CACHE_DIR" ]; then
+              echo "Found Terragrunt cache directory: $TG_CACHE_DIR"
+              TF_WORK_DIR=$(find "$TG_CACHE_DIR" -type f -name '*.tf' -exec dirname {} \; | head -n 1)
+              if [ -n "$TF_WORK_DIR" ]; then
+                echo "Found Terraform working directory: $TF_WORK_DIR"
+                echo "PLANFILE path: $PLANFILE"
+                echo "SHOWFILE path: $SHOWFILE"
+                cd "$TF_WORK_DIR" && terraform${ATLANTIS_TERRAFORM_VERSION} show -json "$PLANFILE" > "$SHOWFILE"
+                echo "Successfully generated SHOWFILE"
+              else
+                echo "ERROR: Could not find Terraform working directory in $TG_CACHE_DIR"
+                exit 1
+              fi
+            else
+              echo "ERROR: Could not find .terragrunt-cache directory"
+              exit 1
+            fi
+        # Run OPA policy check with Conftest
+        # This will fail the plan if any policy violations are detected
+        - run: |
+            echo "=== Running OPA Policy Check with Conftest ==="
+            if ! conftest test "$SHOWFILE" --policy /home/atlantis/policy/data-plane-dns-cert/ --namespace terraform; then
+              echo ""
+              echo "If part of policy check"
+              echo "❌ POLICY CHECK FAILED - Plan cannot be applied due to policy violations"
+              echo "Please fix the violations above and run 'atlantis plan' again"
+              exit 1
+            else
+              echo "Else part of policy check"
+              echo "✅ Policy Check Passed - No violations detected"
+            fi
+
+    apply:
+      steps:
+        - env:
+            name: TG_TF_PATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        - run: terragrunt apply $PLANFILE
+
+  # Terragrunt workflow WITHOUT policy checking (for AWS and other repos)
+  terragrunt-no-policy:
+    plan:
+      steps:
+        - env:
+            name: HELM_DEBUG
+            value: 1
+        - env:
+            name: TG_TF_PATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        - run: terragrunt plan -out=$PLANFILE
+        # No SHOWFILE generation needed
+        # No Conftest policy check
+
+    apply:
+      steps:
+        - env:
+            name: TG_TF_PATH
+            command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
+        - run: terragrunt apply $PLANFILE

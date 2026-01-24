@@ -1,0 +1,76 @@
+# /home/atlantis/data/repos/esquare666/iac/18/default/atlantis.yaml
+automerge: false
+parallel_apply: true
+parallel_plan: true
+projects:
+  - autoplan:
+      enabled: true
+      when_modified:
+        - "*.hcl"
+        - "*.tf*"
+        - ../../../../../../../root.hcl
+        - ../../../../../../../modules/dns/*.tf*
+    dir: nz3es/gcp/prd/data-plane/australia-southeast2/dns-zone/nz3es-example-com
+    execution_order_group: 0
+    workspace: nz3es_gcp_prd_data-plane_australia-southeast2_dns-zone_nz3es-example-com
+    policy_check: true
+  - autoplan:
+      enabled: true
+      when_modified:
+        - "*.hcl"
+        - "*.tf*"
+        - ../../../../../../root.hcl
+        - ../../../../../../modules/vpc/*.tf*
+    dir: nz3es/gcp/prd/data-plane/australia-southeast2/network
+    execution_order_group: 0
+    workspace: nz3es_gcp_prd_data-plane_australia-southeast2_network
+    policy_check: true
+  - autoplan:
+      enabled: true
+      when_modified:
+        - "*.hcl"
+        - "*.tf*"
+        - ../../../../../../../root.hcl
+        - ../../../../../../../modules/dns/*.tf*
+    dir: nz3es/gcp/stg/data-plane/australia-southeast2/dns-zone/nz3es-example-com
+    execution_order_group: 0
+    workspace: nz3es_gcp_stg_data-plane_australia-southeast2_dns-zone_nz3es-example-com
+    policy_check: true
+  - autoplan:
+      enabled: true
+      when_modified:
+        - "*.hcl"
+        - "*.tf*"
+        - ../../../../../../root.hcl
+        - ../../../../../../modules/vpc/*.tf*
+    dir: nz3es/gcp/stg/data-plane/australia-southeast2/network
+    execution_order_group: 0
+    workspace: nz3es_gcp_stg_data-plane_australia-southeast2_network
+    policy_check: true
+  - autoplan:
+      enabled: true
+      when_modified:
+        - "*.hcl"
+        - "*.tf*"
+        - ../../../../../../../root.hcl
+        - ../../network/terragrunt.hcl
+        - ../../../../../../../modules/vpc/*.tf*
+        - ../../../../../../../modules/dns/*.tf*
+    dir: nz3es/gcp/prd/data-plane/australia-southeast2/dns-zone/nz3es-internal
+    execution_order_group: 1
+    workspace: nz3es_gcp_prd_data-plane_australia-southeast2_dns-zone_nz3es-internal
+    policy_check: true
+  - autoplan:
+      enabled: true
+      when_modified:
+        - "*.hcl"
+        - "*.tf*"
+        - ../../../../../../../root.hcl
+        - ../../network/terragrunt.hcl
+        - ../../../../../../../modules/vpc/*.tf*
+        - ../../../../../../../modules/dns/*.tf*
+    dir: nz3es/gcp/stg/data-plane/australia-southeast2/dns-zone/nz3es-internal
+    execution_order_group: 1
+    workspace: nz3es_gcp_stg_data-plane_australia-southeast2_dns-zone_nz3es-internal
+    policy_check: true
+version: 3
