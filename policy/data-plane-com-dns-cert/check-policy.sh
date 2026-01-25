@@ -18,7 +18,7 @@ echo "{\"workspace\": \"$WORKSPACE\", \"project_path\": \"$PROJECT_NAME\"}" > "$
 # We use --no-fail so conftest doesn't exit with error code on policy violations
 # This allows us to control the output and exit behavior
 # echo "DEBUG: Running conftest on $SHOWFILE with metadata $METADATA_FILE"
-CONFTEST_OUT=$(conftest test "$SHOWFILE" --policy /home/atlantis/data/policy/data-plane-com-dns-cert/ --namespace terraform --data "$METADATA_FILE" --no-fail 2>&1)
+CONFTEST_OUT=$(conftest test "$SHOWFILE" --policy /home/atlantis/policy/data-plane-com-dns-cert/ --namespace terraform --data "$METADATA_FILE" --no-fail 2>&1)
 # echo "DEBUG: Conftest completed"
 echo ""
 

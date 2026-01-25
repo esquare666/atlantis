@@ -1,6 +1,6 @@
 repos:
   # infra-as-code with policy checking
-  - id: github.com/NZ3ES-Limited/infra-as-code
+  - id: github.com/esquare666/infra-as-code
     branch: /(main|master)/
     workflow: terragrunt-policy
     policy_check: true
@@ -42,7 +42,7 @@ repos:
         shell: bash
 
   # clover-github-as-code repo without policy checking
-  - id: github.com/NZ3ES-Limited/github-as-code
+  - id: github.com/esquare666/github-as-code
     branch: /(main|master)/
     workflow: terragrunt-no-policy
     allowed_workflows: [terragrunt-no-policy]
@@ -86,16 +86,16 @@ workflows:
         - run:
             command: |
               # set -x # Activate debug from this point
-              echo "Removing TG cache from /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
+              echo "Removing TG cache from /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
               # echo "list tf files..."
-              # find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf'
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf'
               # echo "list tf files... excludes modules"
-              # find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf' -not -path "*/modules/*"
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf' -not -path "*/modules/*"
               # echo "deleting tf files excluding modules folder"
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf' -not -path "*/modules/*" | xargs rm -f
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf' -not -path "*/modules/*" | xargs rm -f
               # set +x # Deactivate debug
               # echo "Finishing script"
             output: show
@@ -145,10 +145,10 @@ workflows:
             command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
         - run:
             command: |
-              echo "Removing TG cache from /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
+              echo "Removing TG cache from /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
             output: show
         - run: TG_STRICT_CONTROL=skip-dependencies-inputs terragrunt apply -auto-approve
 
@@ -161,11 +161,11 @@ workflows:
             value: 1
         - run:
             command: |
-              echo "Removing TG cache from /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf' -not -path "*/_envcommon/*" | xargs rm -f
+              echo "Removing TG cache from /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '*.tf' -not -path "*/_envcommon/*" | xargs rm -f
             output: show
         - env:
             name: TG_TF_PATH
@@ -178,10 +178,10 @@ workflows:
             command: 'echo "terraform${ATLANTIS_TERRAFORM_VERSION}"'
         - run:
             command: |
-              echo "Removing TG cache from /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
-              find /home/atlantis/data/repos/NZ3ES-Limited/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
+              echo "Removing TG cache from /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE..."
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terragrunt-cache' | xargs rm -rf
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform.lock.hcl' | xargs rm -rf
+              find /home/atlantis/data/repos/esquare666/$BASE_REPO_NAME/$PULL_NUM/$WORKSPACE -name '.terraform*' | xargs rm -rf
             output: show
         - run: TG_STRICT_CONTROL=skip-dependencies-inputs terragrunt apply -auto-approve
 
